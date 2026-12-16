@@ -212,3 +212,24 @@ footer{padding:48px 0 60px;color:var(--mut);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;align-items:center}
 footer a:hover{color:var(--ink)}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.reveal,.float,.slip .row{opacity:1!important;transform:none!important}html{scroll-behavior:auto}}
+
+/* pricing: compare every feature */
+.cmpbtn{margin:22px auto 0;display:flex}
+.cmpbtn .chev{transition:transform .3s}
+.cmpbtn[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.cmp{display:grid;grid-template-rows:0fr;transition:grid-template-rows .5s ease}
+.cmp.open{grid-template-rows:1fr}
+.cmp>div{overflow:hidden}
+.cmpwrap{margin-top:20px;padding:6px 0;overflow-x:auto}
+.cmp table{width:100%;min-width:640px;border-collapse:collapse;font-size:14px}
+.cmp th{font:600 15px Sora,sans-serif;text-align:center;padding:16px 10px;border-bottom:1px solid var(--line)}
+.cmp th:first-child{text-align:left;padding-left:22px}
+.cmp td{padding:11px 10px;border-top:1px solid var(--line);text-align:center}
+.cmp td:first-child{text-align:left;padding-left:22px}
+.cmp tr.g td{font-weight:600;font-size:13px;color:var(--peachd);background:var(--palep);border-top:0;padding-top:9px;padding-bottom:9px}
+.cmp .y{color:var(--green)}
+.cmp .n{color:#C9CDD6}
+.cmp .y svg,.cmp .n svg{vertical-align:middle}
+.cmp th.hot{color:var(--peachd)}
+@media(max-width:600px){.cmp table{min-width:0;font-size:13px}.cmp td:first-child,.cmp th:first-child{padding-left:12px}.cmp th{font-size:13px;padding:12px 4px}}
+@media(prefers-reduced-motion:reduce){.cmp{transition:none}}

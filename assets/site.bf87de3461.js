@@ -203,6 +203,29 @@
             .join('');
     }
     plans();
+
+    /* compare every feature: a check where the plan has it, a faint line where it doesn't */
+    const minus = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>';
+    const cell = (c) =>
+        c === '-'
+            ? `<td><span class="n" role="img" aria-label="${esc(S.t.notIncluded)}">${minus}</span></td>`
+            : `<td><span class="y" role="img" aria-label="${esc(S.t.included)}">${check}</span></td>`;
+    $('#cmph').insertAdjacentHTML(
+        'beforeend',
+        S.plans.map(([name, , , , hot]) => `<th scope="col"${hot ? ' class="hot"' : ''}>${esc(name)}</th>`).join(''),
+    );
+    $('#cmpt').innerHTML = S.compare
+        .map(
+            ([group, rows]) =>
+                `<tr class="g"><td colspan="4">${esc(group)}</td></tr>` +
+                rows.map(([n, c]) => `<tr><td>${esc(n)}</td>${[...c].map(cell).join('')}</tr>`).join(''),
+        )
+        .join('');
+    $('#cmpb').addEventListener('click', () => {
+        const open = $('#cmp').classList.toggle('open');
+        $('#cmpb').setAttribute('aria-expanded', String(open));
+        $('#cmpb span').textContent = open ? S.t.compareHide : S.t.compare;
+    });
     const tg = $('#tg'),
         pill = tg.querySelector('i');
     const place = (b) => {
