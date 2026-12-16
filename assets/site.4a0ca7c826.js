@@ -8,21 +8,82 @@
     const tpl = (t, p) => t.replace(/:(\w+)/g, (_, k) => (k in p ? p[k] : ':' + k));
     const check = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 
-    /* Today: the live break countdown */
+    /* Language menu: opens on click, closes on a click outside or Esc; arrow keys move between languages */
+    const lb = $('.lang-btn'),
+        lm = $('#langmenu');
+    if (lb && lm) {
+        const items = () => [...lm.querySelectorAll('a')];
+        const open = (v, focus) => {
+            lm.hidden = !v;
+            lb.setAttribute('aria-expanded', String(v));
+            if (v && focus) (lm.querySelector('[aria-current]') || items()[0]).focus();
+        };
+        lb.addEventListener('click', () => open(lm.hidden, false));
+        lb.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                open(true, true);
+            }
+        });
+        lm.addEventListener('keydown', (e) => {
+            const list = items(),
+                k = list.indexOf(document.activeElement);
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                list[(k + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length].focus();
+            }
+        });
+        document.addEventListener('click', (e) => !lm.hidden && !e.target.closest('#lang') && open(false));
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !lm.hidden) {
+                open(false);
+                lb.focus();
+            }
+        });
+    }
+
+    /* Today: the live day, as in the app: working time in green, each break in orange, then green again */
     const TOTAL = 75 * 60,
+        SHIFT = 8 * 3600,
         C = 540.4;
     let left = TOTAL,
         on = false,
-        splits = [],
-        cur = 0,
+        day = [{ k: 'w', s: 150 * 60 }], // the day so far: work and break stretches, in seconds
         tick = null;
     const fmt = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
     function drawRing() {
         $('#left').textContent = fmt(left);
+        $('#left').style.color = on ? 'var(--peachd)' : '';
         $('#pr').style.strokeDashoffset = (C * (1 - left / TOTAL)).toFixed(1);
+        $('#pr').style.stroke = on ? 'url(#g)' : 'var(--green)';
         $('#used').textContent = tpl(S.t.used, { min: Math.round((TOTAL - left) / 60) });
-        const parts = [...splits, cur].filter((x) => x > 0);
-        $('#segs').innerHTML = parts.map((p) => `<i style="flex:${p} 1 0"></i>`).join('') + `<i class="f" style="flex:${Math.max(left, 1)} 1 0"></i>`;
+        const done = day.reduce((a, p) => a + p.s, 0);
+        $('#segs').innerHTML =
+            day.map((p) => `<i class="${p.k}" style="flex:${p.s} 1 0"></i>`).join('') +
+            `<i class="f" style="flex:${Math.max(SHIFT - done, 1)} 1 0"></i>`;
+    }
+    const add = (k, secs) => {
+        const last = day[day.length - 1];
+        if (last && last.k === k) last.s += secs;
+        else day.push({ k, s: secs });
+    };
+    // The clock runs fast: a working stretch grows in green, a break in orange while the countdown runs.
+    function run() {
+        clearInterval(tick);
+        tick = setInterval(() => {
+            const done = day.reduce((a, p) => a + p.s, 0);
+            if (on) {
+                if (left <= 0) return setOn(false);
+                const step = Math.min(45, left);
+                left -= step;
+                add('b', step);
+            } else if (done < SHIFT) {
+                add('w', 60);
+            } else {
+                clearInterval(tick);
+            }
+            drawRing();
+        }, 120);
     }
     function setOn(v) {
         on = v;
@@ -31,35 +92,27 @@
         st.style.background = on ? 'var(--palep)' : 'var(--paleg)';
         st.style.color = on ? 'var(--peachd)' : 'var(--green)';
         $('#tbt').textContent = on ? S.t.end : S.t.start;
-        $('#tb').className = 'btn tbtn ' + (on ? 'pri' : 'sec');
-        if (on) {
-            tick = setInterval(() => {
-                if (left <= 0) return setOn(false);
-                left = Math.max(0, left - 20);
-                cur += 20;
-                drawRing();
-            }, 120);
-        } else {
-            clearInterval(tick);
-            if (cur) splits.push(cur);
-            cur = 0;
-            drawRing();
-        }
+        // As in the app: "Start break" is the peach button, "End break" the dark one.
+        $('#tb').className = 'btn tbtn ' + (on ? 'pri' : 'peach');
+        if (!on) add('w', 0);
+        drawRing();
+        if (!reduce) run();
     }
     let demo = false;
     $('#tb').addEventListener('click', () => {
         demo = false;
         setOn(!on);
     });
-    drawRing();
+    setOn(false);
     if (!reduce) {
+        // Working for a moment, a short break, then back to work.
         setTimeout(() => {
             if (!on && left === TOTAL) {
                 demo = true;
                 setOn(true);
                 setTimeout(() => demo && on && setOn(false), 2600);
             }
-        }, 1400);
+        }, 1600);
     }
     setTimeout(() => $('#fa').classList.add('in'), reduce ? 0 : 900);
     setTimeout(() => $('#fb').classList.add('in'), reduce ? 0 : 1700);
@@ -75,12 +128,12 @@
         .join('');
     $('#mlab').innerHTML = S.months.map((m) => `<span>${esc(m)}</span>`).join('');
 
-    /* payslip: 120,000 gross, 2026 rates */
-    const money = (v) => (v < 0 ? '− ' : '') + nf(Math.abs(v)) + ' L';
+    /* payslip: a net contract, as is usual in Albania: 120,000 agreed net, the company pays the rest on top (2026 rates) */
+    const money = (v, kind) => (kind === 'plus' ? '+ ' : v < 0 ? '− ' : '') + nf(Math.abs(v)) + ' L';
     $('#lines').innerHTML = S.payslip
         .map(
-            ([label, note, v], i) =>
-                `<div class="row" style="transition-delay:${i * 0.18}s"><div>${esc(label)}<small>${esc(note)}</small></div><span class="v ${v < 0 ? 'neg' : ''}">${money(v)}</span></div>`,
+            ([label, note, v, kind], i) =>
+                `<div class="row ${kind || ''}" style="transition-delay:${i * 0.18}s"><div>${esc(label)}<small>${esc(note)}</small></div><span class="v ${kind === 'plus' ? 'neg' : ''}">${money(v, kind)}</span></div>`,
         )
         .join('');
 
@@ -94,11 +147,15 @@
     $('#team').innerHTML = S.team
         .map(([name, status, tone, pct]) => {
             const [bg, c] = tones[tone];
+            const photo = S.avatars[name.split(' ')[0].toLowerCase()];
             const initials = name
                 .split(' ')
                 .map((x) => x[0])
                 .join('');
-            return `<div class="member"><span class="av" style="background:${bg};color:${c}">${esc(initials)}</span><div class="who"><div>${esc(name)}</div><div>${esc(status)}</div></div>${pct ? `<div class="bar" aria-hidden="true"><i data-w="${pct}" style="background:${c}"></i></div>` : ''}</div>`;
+            const face = photo
+                ? `<img src="${esc(photo)}" alt="" width="40" height="40" loading="lazy">`
+                : `<span class="ini" style="background:${bg};color:${c}">${esc(initials)}</span>`;
+            return `<div class="member"><span class="av">${face}<i class="st" style="background:${c}"></i></span><div class="who"><div>${esc(name)}</div><div>${esc(status)}</div></div>${pct ? `<div class="bar" aria-hidden="true"><i data-w="${pct}" style="background:${c}"></i></div>` : ''}</div>`;
         })
         .join('');
 
@@ -128,7 +185,7 @@
                     $$('#months i').forEach((b, i) => setTimeout(() => (b.style.height = b.dataset.h + '%'), reduce ? 0 : i * 70));
                     count($('#earn'), 22, '', 2);
                 }
-                if (t.id === 'slip') setTimeout(() => count($('#net'), 94860, ' L', 0), reduce ? 0 : 600);
+                if (t.id === 'slip') setTimeout(() => count($('#net'), 120000, ' L', 0), reduce ? 0 : 600);
                 if (t.id === 'teamcard') $$('#team i[data-w]').forEach((b) => (b.style.width = b.dataset.w + '%'));
             }),
         { threshold: 0.25 },
