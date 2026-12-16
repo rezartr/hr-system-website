@@ -8,6 +8,60 @@
     const tpl = (t, p) => t.replace(/:(\w+)/g, (_, k) => (k in p ? p[k] : ':' + k));
     const check = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 
+    /* Partner reference: a visitor who came from a partner's link (?ref=code, with ref_at = when the link was
+       opened) is remembered for 30 days in this browser; the first partner within the 30 days keeps it. Links
+       into the app (data-app) carry it along, so a trial request made there is credited to that partner. */
+    const REF_KEY = 'hr_ref',
+        REF_DAYS = 30,
+        now = Math.floor(Date.now() / 1000);
+    const readRef = () => {
+        let v = null;
+        try {
+            v = JSON.parse(localStorage.getItem(REF_KEY) || 'null');
+        } catch {
+            /* storage blocked or bad value: ignore */
+        }
+        if (!v) {
+            const m = document.cookie.match(/(?:^|; )hr_ref=([^;]*)/);
+            if (m)
+                try {
+                    v = JSON.parse(decodeURIComponent(m[1]));
+                } catch {
+                    /* storage blocked or bad value: ignore */
+                }
+        }
+        return v && /^[a-z0-9]{4,12}$/i.test(v.code) && now - v.at < REF_DAYS * 86400 ? v : null;
+    };
+    const query = new URLSearchParams(location.search);
+    let ref = readRef();
+    const incoming = query.get('ref');
+    if (incoming && /^[a-z0-9]{4,12}$/i.test(incoming)) {
+        if (!ref) {
+            const at = parseInt(query.get('ref_at') || '', 10);
+            ref = { code: incoming.toLowerCase(), at: at > now - REF_DAYS * 86400 && at <= now + 300 ? at : now, page: location.pathname };
+            const json = JSON.stringify(ref);
+            try {
+                localStorage.setItem(REF_KEY, json);
+            } catch {
+                /* storage blocked or bad value: ignore */
+            }
+            document.cookie = `${REF_KEY}=${encodeURIComponent(json)}; max-age=${REF_DAYS * 86400}; path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+        }
+        query.delete('ref');
+        query.delete('ref_at');
+        history.replaceState(null, '', location.pathname + (query.toString() ? '?' + query : '') + location.hash);
+    }
+    if (ref) {
+        $$('a[data-app]').forEach((a) => {
+            if (!/^https?:/i.test(a.getAttribute('href') || '')) return;
+            const u = new URL(a.href);
+            u.searchParams.set('ref', ref.code);
+            u.searchParams.set('ref_at', String(ref.at));
+            u.searchParams.set('ref_page', ref.page || '/');
+            a.href = u.toString();
+        });
+    }
+
     /* Language menu: opens on click, closes on a click outside or Esc; arrow keys move between languages */
     const lb = $('.lang-btn'),
         lm = $('#langmenu');
