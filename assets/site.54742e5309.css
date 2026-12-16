@@ -187,6 +187,7 @@ section{padding:96px 0}
 .plan .btn{justify-content:center}
 .plan.hot .btn.pri{background:#1D1F26;color:#fff}
 .tag{align-self:flex-start;background:#fff;color:#C24E1E}
+.all{margin-top:22px;max-width:760px;color:var(--mut);font-size:15px;line-height:1.5}
 .fine{margin-top:18px;color:var(--soft);font-size:13px}
 @media(max-width:900px){.plans{grid-template-columns:1fr}}
 /* faq */
