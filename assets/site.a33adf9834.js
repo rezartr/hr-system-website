@@ -38,7 +38,8 @@
     if (incoming && /^[a-z0-9]{4,12}$/i.test(incoming)) {
         if (!ref) {
             const at = parseInt(query.get('ref_at') || '', 10);
-            ref = { code: incoming.toLowerCase(), at: at > now - REF_DAYS * 86400 && at <= now + 300 ? at : now, page: location.pathname };
+            const sig = query.get('ref_sig') || '';
+            ref = { code: incoming.toLowerCase(), at: at > now - REF_DAYS * 86400 && at <= now + 300 ? at : now, sig, page: location.pathname };
             const json = JSON.stringify(ref);
             try {
                 localStorage.setItem(REF_KEY, json);
@@ -49,6 +50,7 @@
         }
         query.delete('ref');
         query.delete('ref_at');
+        query.delete('ref_sig');
         history.replaceState(null, '', location.pathname + (query.toString() ? '?' + query : '') + location.hash);
     }
     if (ref) {
@@ -57,6 +59,7 @@
             const u = new URL(a.href);
             u.searchParams.set('ref', ref.code);
             u.searchParams.set('ref_at', String(ref.at));
+            if (ref.sig) u.searchParams.set('ref_sig', ref.sig);
             u.searchParams.set('ref_page', ref.page || '/');
             a.href = u.toString();
         });
